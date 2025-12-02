@@ -37,7 +37,14 @@ defmodule SurrealEx.Socket do
     hostname = Keyword.get(opts, :hostname)
     port = Keyword.get(opts, :port)
 
-    case WebSockex.start_link("ws://#{hostname}:#{port}/rpc", __MODULE__, opts) do
+    websock_opts =
+      if Keyword.has_key?(opts, :name) do
+        [name: Keyword.get(opts, :name)]
+      else
+        []
+      end
+
+    case WebSockex.start_link("ws://#{hostname}:#{port}/rpc", __MODULE__, opts, websock_opts) do
       {:error, reason} ->
         {:error, reason}
 
@@ -726,12 +733,6 @@ defmodule SurrealEx.Socket do
         )
 
   defp apply_hooks(pid, opts) do
-    name = Keyword.get(opts, :name)
-
-    if not is_nil(name) do
-      Process.register(pid, name)
-    end
-
     [username, password] = [Keyword.get(opts, :username), Keyword.get(opts, :password)]
     [namespace, database] = [Keyword.get(opts, :namespace), Keyword.get(opts, :database)]
 
