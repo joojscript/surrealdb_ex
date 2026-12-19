@@ -69,14 +69,15 @@ jobs:
           exit 1
       - name: Provide SurrealDB CLI for integration setup
         run: |
+          docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
           cat > "$RUNNER_TEMP/surreal" <<'EOF'
           #!/usr/bin/env bash
           set -euo pipefail
           args=("$@")
           if [[ "${args[0]:-}" == "import" ]]; then
-            args[${#args[@]}-1]="/workspace/test/integration_tests/support/mocked_db.surql"
+            args[${#args[@]}-1]="/tmp/mocked_db.surql"
           fi
-          docker run --rm -i -v "$GITHUB_WORKSPACE:/workspace" surrealdb/surrealdb:v1.5.6 "${args[@]}"
+          docker exec surrealdb /surreal "${args[@]}"
           EOF
           chmod +x "$RUNNER_TEMP/surreal"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
