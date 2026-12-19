@@ -57,40 +57,12 @@ jobs:
           elixir-version: ${{ env.ELIXIR_VERSION_SPEC }}
           install-hex: true
           install-rebar: true
+      - name: Install SurrealDB
+        run: curl -sSf https://install.surrealdb.com | sh
+      - name: Add SurrealDB to PATH
+        run: echo "/usr/local/bin" >> "$GITHUB_PATH"
       - name: Start in-memory SurrealDB
-        run: |
-          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:latest \
-            start --log warn --user root --pass root memory
-          for attempt in {1..30}; do
-            curl --fail --silent http://127.0.0.1:8000/health && exit 0
-            sleep 2
-          done
-          docker logs surrealdb
-          exit 1
-
-      - name: Provide SurrealDB CLI for integration setup
-        shell: bash
-        run: |
-          docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
-          cat > "$RUNNER_TEMP/surreal" <<'EOF'
-          #!/usr/bin/env bash
-          args=("$@")
-          if [[ "${args[0]}" == "import" ]]; then
-            curl --fail --silent --show-error \
-              --user root:root \
-              --header NS:test \
-              --header DB:test \
-              --data-binary @test/integration_tests/support/mocked_db.surql \
-              http://127.0.0.1:8000/sql
-            exit $?
-          fi
-          if ! docker exec surrealdb /surreal "${args[@]}"; then
-            docker logs surrealdb >&2
-            exit 1
-          fi
-          EOF
-          chmod +x "$RUNNER_TEMP/surreal"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+        run: surreal start --log warn --user root --pass root memory &
       - name: Cache Mix dependencies and build
         uses: actions/cache@v4
         with:
