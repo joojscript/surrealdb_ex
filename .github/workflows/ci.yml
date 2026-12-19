@@ -72,8 +72,6 @@ jobs:
         shell: bash
         run: |
           docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
-          docker exec surrealdb /surreal import --endpoint http://127.0.0.1:8000 \
-            --user root --pass root --ns default --db default /tmp/mocked_db.surql
           cat > "$RUNNER_TEMP/surreal" <<'EOF'
           #!/usr/bin/env bash
           args=("$@")
@@ -87,7 +85,10 @@ jobs:
             done
             args[${#args[@]}-1]=/tmp/mocked_db.surql
           fi
-          exec docker exec surrealdb /surreal "${args[@]}"
+          if ! docker exec surrealdb /surreal "${args[@]}"; then
+            docker logs surrealdb >&2
+            exit 1
+          fi
           EOF
           chmod +x "$RUNNER_TEMP/surreal"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
