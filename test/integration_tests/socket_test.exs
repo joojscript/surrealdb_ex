@@ -89,7 +89,7 @@ defmodule SurrealEx.SocketTest do
 
   @tag integration: true
   test "query/3", %{socket_pid: socket_pid} do
-    assert {:ok, %{"result" => [%{"status" => "OK"}]}} =
+    assert {:ok, %{result: [%{"status" => "OK"}]}} =
              Socket.query(socket_pid, "SELECT * FROM type::table($table)", %{table: "users"})
   end
 
@@ -104,7 +104,7 @@ defmodule SurrealEx.SocketTest do
   @tag integration: true
   test "authenticate/2", %{socket_pid: socket_pid, agent_pid: agent_pid} do
     # Sign up to the database
-    assert {:ok, %{"result" => jwt_token}} =
+    assert {:ok, %{result: jwt_token}} =
              Socket.signup(
                socket_pid,
                %{

@@ -123,6 +123,7 @@ defmodule SurrealEx.Socket do
         "let" -> [args[:key], args[:value]]
         "live" -> [args[:table]]
         "modify" -> [args[:table], args[:payload]]
+        "patch" -> [args[:table], args[:payload]]
         "select" -> [args[:query]]
         "update" -> [args[:table], args[:payload]]
         _ -> []
@@ -357,7 +358,7 @@ defmodule SurrealEx.Socket do
       when is_process_identifier(pid) and is_binary(table) and
              (is_map(payload) or
                 is_struct(payload)),
-      do: declare_and_run(pid, {"change", [table: table, payload: payload]})
+      do: declare_and_run(pid, {"update", [table: table, payload: payload]})
 
   @spec change(process_identifier, String, payload_type, Task, Domain.TaskOpts) :: socket_response
   def change(pid, table, payload, %Task{} = task, opts \\ Domain.TaskOpts.default())
@@ -367,7 +368,7 @@ defmodule SurrealEx.Socket do
       do:
         declare_and_run(
           pid,
-          {"change", [table: table, payload: payload, __receiver__: task]},
+          {"update", [table: table, payload: payload, __receiver__: task]},
           opts
         )
 
@@ -624,7 +625,7 @@ defmodule SurrealEx.Socket do
   @spec modify(process_identifier, String, list(payload_type)) :: socket_response
   def modify(pid, table, payload)
       when is_process_identifier(pid) and is_binary(table) and is_list(payload),
-      do: declare_and_run(pid, {"modify", [table: table, payload: payload]})
+      do: declare_and_run(pid, {"patch", [table: table, payload: payload]})
 
   @spec modify(process_identifier, String, list(payload_type), Task, Domain.TaskOpts) ::
           socket_response
@@ -634,7 +635,7 @@ defmodule SurrealEx.Socket do
       do:
         declare_and_run(
           pid,
-          {"modify", [table: table, payload: payload, __receiver__: task]},
+          {"patch", [table: table, payload: payload, __receiver__: task]},
           opts
         )
 

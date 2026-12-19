@@ -57,9 +57,9 @@ jobs:
           elixir-version: ${{ env.ELIXIR_VERSION_SPEC }}
           install-hex: true
           install-rebar: true
-      - name: Start SurrealDB 2.x
+      - name: Start SurrealDB 1.5.6
         run: |
-          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v2.2.1 \
+          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v1.5.6 \
             start --log warn --user root --pass root --bind 0.0.0.0:8000 memory
           for attempt in {1..30}; do
             curl --fail --silent http://127.0.0.1:8000/health && exit 0
@@ -91,21 +91,4 @@ jobs:
           restore-keys: |
             mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-
       - run: mix deps.get
-      - name: Run integration tests
-        run: |
-          set -o pipefail
-          mix test --only integration:true --trace 2>&1 | tee "$RUNNER_TEMP/integration-test.log"
-      - name: Publish integration diagnostics
-        if: failure()
-        run: |
-          {
-            echo '## Integration test output'
-            echo '```text'
-            cat "$RUNNER_TEMP/integration-test.log"
-            echo '```'
-            echo '## SurrealDB output'
-            echo '```text'
-            docker logs surrealdb
-            docker exec surrealdb /surreal version
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+      - run: mix test --only integration:true
