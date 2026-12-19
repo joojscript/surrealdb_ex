@@ -76,22 +76,13 @@ jobs:
           #!/usr/bin/env bash
           args=("$@")
           if [[ "${args[0]}" == "import" ]]; then
-            for i in "${!args[@]}"; do
-              if [[ "${args[$i]}" == "--conn" ]]; then
-                args[$i]=--endpoint
-              elif [[ "${args[$i]}" == "--user" ]]; then
-                args[$i]=--username
-              elif [[ "${args[$i]}" == "--pass" ]]; then
-                args[$i]=--password
-              elif [[ "${args[$i]}" == "--ns" ]]; then
-                args[$i]=--namespace
-              elif [[ "${args[$i]}" == "--db" ]]; then
-                args[$i]=--database
-              elif [[ "${args[$i]}" == http://* ]]; then
-                args[$i]=http://127.0.0.1:8000
-              fi
-            done
-            args[${#args[@]}-1]=/tmp/mocked_db.surql
+            curl --fail --silent --show-error \
+              --user root:root \
+              --header NS:test \
+              --header DB:test \
+              --data-binary @test/integration_tests/support/mocked_db.surql \
+              http://127.0.0.1:8000/sql
+            exit $?
           fi
           if ! docker exec surrealdb /surreal "${args[@]}"; then
             docker logs surrealdb >&2
