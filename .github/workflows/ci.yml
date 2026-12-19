@@ -57,9 +57,9 @@ jobs:
           elixir-version: ${{ env.ELIXIR_VERSION_SPEC }}
           install-hex: true
           install-rebar: true
-      - name: Start SurrealDB 1.x
+      - name: Start SurrealDB 2.x
         run: |
-          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v1.5.6 \
+          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v2.2.1 \
             start --log warn --user root --pass root --bind 0.0.0.0:8000 memory
           for attempt in {1..30}; do
             curl --fail --silent http://127.0.0.1:8000/health && exit 0
