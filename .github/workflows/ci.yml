@@ -91,4 +91,10 @@ jobs:
           restore-keys: |
             mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-
       - run: mix deps.get
-      - run: mix test --only integration:true
+      - name: Run integration tests
+        run: mix test --only integration:true
+      - name: Dump integration diagnostics
+        if: failure()
+        run: |
+          docker logs surrealdb
+          docker exec surrealdb /surreal version
