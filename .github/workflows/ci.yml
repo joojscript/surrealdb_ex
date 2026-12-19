@@ -79,6 +79,8 @@ jobs:
             for i in "${!args[@]}"; do
               if [[ "${args[$i]}" == "--conn" ]]; then
                 args[$i]=--endpoint
+              elif [[ "${args[$i]}" == http://* ]]; then
+                args[$i]=http://127.0.0.1:8000
               fi
             done
             args[${#args[@]}-1]=/tmp/mocked_db.surql
