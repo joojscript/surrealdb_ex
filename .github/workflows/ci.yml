@@ -79,6 +79,10 @@ jobs:
             for i in "${!args[@]}"; do
               if [[ "${args[$i]}" == "--conn" ]]; then
                 args[$i]=--endpoint
+              elif [[ "${args[$i]}" == "--user" ]]; then
+                args[$i]=--username
+              elif [[ "${args[$i]}" == "--pass" ]]; then
+                args[$i]=--password
               elif [[ "${args[$i]}" == http://* ]]; then
                 args[$i]=http://127.0.0.1:8000
               fi
