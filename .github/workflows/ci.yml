@@ -67,6 +67,21 @@ jobs:
           done
           docker logs surrealdb
           exit 1
+
+      - name: Provide SurrealDB CLI for integration setup
+        shell: bash
+        run: |
+          docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
+          cat > "$RUNNER_TEMP/surreal" <<'EOF'
+          #!/usr/bin/env bash
+          args=("$@")
+          if [[ "${args[0]}" == "import" ]]; then
+            args[${#args[@]}-1]=/tmp/mocked_db.surql
+          fi
+          exec docker exec surrealdb /surreal "${args[@]}"
+          EOF
+          chmod +x "$RUNNER_TEMP/surreal"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Cache Mix dependencies and build
         uses: actions/cache@v4
         with:
