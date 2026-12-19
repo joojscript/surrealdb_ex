@@ -5,18 +5,20 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
-  # Allows you to run this workflow manually from the Actions tab on GitHub.
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
-  ImageOS: "ubuntu20"
   MIX_ENV: "test"
-  OTP_VERSION_SPEC: "25.2"
-  ELIXIR_VERSION_SPEC: "1.14.3"
-  NIXPKGS_ALLOW_UNFREE: "1"
+  OTP_VERSION_SPEC: "27"
+  ELIXIR_VERSION_SPEC: "1.18.3"
+  SURREALDB_IMAGE: surrealdb/surrealdb:latest
 
 jobs:
   unit-tests:
@@ -24,27 +26,69 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
-      - uses: cachix/install-nix-action@v27
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
-      - name: Install dependencies
-        run: nix-shell --run "mix deps.get"
-      - name: Run tests
-        run: nix-shell --run "mix test --exclude integration:true"
+          otp-version: ${{ env.OTP_VERSION_SPEC }}
+          elixir-version: ${{ env.ELIXIR_VERSION_SPEC }}
+          install-hex: true
+          install-rebar: true
+      - name: Cache Mix dependencies and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/**') }}
+          restore-keys: |
+            mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-
+      - run: mix deps.get
+      - run: mix test --exclude integration:true
 
   integration-tests:
     name: Build and integration test
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
-      - uses: cachix/install-nix-action@v27
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
-      - name: Install dependencies
-        run: nix-shell --run "mix deps.get"
-      - name: Starts In-Memory Surreal DB
-        run: nix-shell --run "surreal start --log trace --user root --pass root memory &"
-      - name: Run tests
-        run: nix-shell --run "mix test --only integration:true"
+          otp-version: ${{ env.OTP_VERSION_SPEC }}
+          elixir-version: ${{ env.ELIXIR_VERSION_SPEC }}
+          install-hex: true
+          install-rebar: true
+      - name: Start SurrealDB 1.5.6
+        run: |
+          docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v1.5.6 \
+            start --log warn --user root --pass root --bind 0.0.0.0:8000 memory
+          for attempt in {1..30}; do
+            curl --fail --silent http://127.0.0.1:8000/health && exit 0
+            sleep 2
+          done
+          docker logs surrealdb
+          exit 1
+      - name: Provide SurrealDB CLI for integration setup
+        run: |
+          docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
+          cat > "$RUNNER_TEMP/surreal" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          args=("$@")
+          if [[ "${args[0]:-}" == "import" ]]; then
+            args[${#args[@]}-1]="/tmp/mocked_db.surql"
+          fi
+          docker exec surrealdb /surreal "${args[@]}"
+          EOF
+          chmod +x "$RUNNER_TEMP/surreal"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Cache Mix dependencies and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/**') }}
+          restore-keys: |
+            mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-
+      - run: mix deps.get
+      - run: mix test --only integration:true

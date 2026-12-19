@@ -7,4 +7,4 @@ config :surrealdb_ex, :test_database_config,
   password: "root",
   database: "test",
   namespace: "test",
-  surreal_cli_path: "/usr/local/bin/surreal"
+  surreal_cli_path: System.find_executable("surreal") || "/usr/local/bin/surreal"
