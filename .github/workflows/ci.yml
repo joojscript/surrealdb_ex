@@ -72,6 +72,8 @@ jobs:
         shell: bash
         run: |
           docker cp test/integration_tests/support/mocked_db.surql surrealdb:/tmp/mocked_db.surql
+          docker exec surrealdb /surreal import --endpoint http://127.0.0.1:8000 \
+            --user root --pass root --ns default --db default /tmp/mocked_db.surql
           cat > "$RUNNER_TEMP/surreal" <<'EOF'
           #!/usr/bin/env bash
           args=("$@")
