@@ -83,6 +83,7 @@ This driver is menat to have a easy-to-use and [design compliant](https://surrea
 | `QUERYING` | ```await db.select("person");``` | ```SurrealEx.select("person")``` |
 | `INSERTING`  | ```await db.create("person", {title: 'Founder & CEO', name: 'Tobie', marketing: true});```  | ```SurrealEx.create(pid, "person", %{title: "Founder & CEO", name: "Tobie", marketing: true})``` |
 | `UPDATING`  | ```await db.change("person:jaime", {marketing: true});```  | ```SurrealEx.change(pid, "person:jaime", %{marketing: true})``` |
+| `LIVE QUERIES` | ```const subscription = await db.live("person");``` | ```{:ok, query_id} = SurrealEx.live(pid, "person", self())``` |
 
 And so much more! Basically every single function available on the official library for NodeJS*, is supported by this driver.
 

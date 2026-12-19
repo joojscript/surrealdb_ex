@@ -25,6 +25,7 @@ defmodule SurrealEx.Socket do
   @typep socket_response :: {:ok, Domain.ExecutionSuccess} | {:error, Domain.ExecutionError}
   @typep process_identifier :: pid | atom
   @type payload_type :: map() | struct()
+  @type live_receiver :: pid()
 
   @spec start_link(Domain.SocketOpts.t()) :: GenServer.on_start()
   def start_link(opts \\ []) do
@@ -54,32 +55,56 @@ defmodule SurrealEx.Socket do
     :ok
   end
 
-  @spec handle_frame({String, String}, map) :: {:ok, map}
+  @spec handle_frame({String, String}, keyword()) :: {:ok, keyword()}
   def handle_frame({_type, msg}, state) do
-    task = Keyword.get(state, :__receiver__)
     decoded_payload = Jason.decode!(msg)
+    receivers = Keyword.get(state, :__receivers__, %{})
+    id = decoded_payload["id"]
 
-    Process.send(
-      task.pid,
-      {:ok, decoded_payload},
-      []
-    )
+    case Map.pop(receivers, id) do
+      {nil, _receivers} ->
+        {:ok, state}
 
-    {:ok, state}
+      {%{task: task, live_receiver: live_receiver, live_registered: false} = receiver, receivers} ->
+        Process.send(task.pid, {:ok, decoded_payload}, [])
+
+        receivers =
+          if live_receiver && is_binary(decoded_payload["result"]) do
+            Map.put(receivers, decoded_payload["result"], %{receiver | live_registered: true})
+          else
+            receivers
+          end
+
+        {:ok, Keyword.put(state, :__receivers__, receivers)}
+
+      {%{live_receiver: live_receiver} = receiver, receivers} when is_pid(live_receiver) ->
+        Process.send(live_receiver, {:live, decoded_payload}, [])
+        {:ok, Keyword.put(state, :__receivers__, Map.put(receivers, id, receiver))}
+    end
   end
 
-  @spec handle_cast(String, map) :: {:reply, {:text, map}, map}
-  def handle_cast(caller, _state) do
-    {method, args} = caller
+  @spec handle_cast({String, keyword()}, keyword()) :: {:reply, {:text, String.t()}, keyword()}
+  def handle_cast({method, args}, state) do
+    {payload, request_id} = build_cast_payload(method, args)
+    receivers = Keyword.get(state, :__receivers__, %{})
 
-    payload = build_cast_payload(method, args)
+    receivers =
+      case {args[:__receiver__], args[:__live_receiver__]} do
+        {%Task{} = task, live_receiver} ->
+          Map.put(receivers, request_id, %{
+            task: task,
+            live_receiver: live_receiver,
+            live_registered: false
+          })
 
-    frame = {:text, payload}
-    state = args |> Keyword.merge(method: method)
-    {:reply, frame, state}
+        _ ->
+          receivers
+      end
+
+    {:reply, {:text, payload}, Keyword.put(state, :__receivers__, receivers)}
   end
 
-  @spec build_cast_payload(String.t(), keyword(any())) :: String.t()
+  @spec build_cast_payload(String.t(), keyword(any())) :: {String.t(), String.t()}
   defp build_cast_payload(method, args) do
     # Build a payload for a cast message to Surreal DB WebSocket endpoint.
     # REFERENCE: https://github.com/surrealdb/surrealdb.js/blob/ce949aeddd2b451b3b7b473705e62fbbc58e095b/src/index.ts#L621
@@ -103,12 +128,17 @@ defmodule SurrealEx.Socket do
         _ -> []
       end
 
-    %{
-      "id" => :rand.uniform(9999) |> to_string(),
-      "method" => method,
-      "params" => params
-    }
-    |> Jason.encode!()
+    request_id = :rand.uniform(9999) |> to_string()
+
+    payload =
+      %{
+        "id" => request_id,
+        "method" => method,
+        "params" => params
+      }
+      |> Jason.encode!()
+
+    {payload, request_id}
   end
 
   @spec declare_and_run(process_identifier, {String, keyword}, Domain.TaskOpts) ::
@@ -555,9 +585,21 @@ defmodule SurrealEx.Socket do
     do: declare_and_run(pid, {"live", [table: table]})
 
   @spec live(process_identifier, binary, Task, Domain.TaskOpts) :: socket_response
-  def live(pid, table, %Task{} = task, opts \\ Domain.TaskOpts.default())
+  def live(pid, table, task, opts \\ Domain.TaskOpts.default())
+
+  def live(pid, table, %Task{} = task, opts)
       when is_process_identifier(pid) and is_binary(table) and is_struct(task),
       do: declare_and_run(pid, {"live", [table: table, __receiver__: task]}, opts)
+
+  @spec live(process_identifier, binary, live_receiver, Domain.TaskOpts) :: socket_response
+  def live(pid, table, receiver, opts)
+      when is_process_identifier(pid) and is_binary(table) and is_pid(receiver),
+      do:
+        declare_and_run(
+          pid,
+          {"live", [table: table, __live_receiver__: receiver]},
+          opts
+        )
 
   @doc """
     Applies JSON Patch changes to all records, or a specific record, in the database.
