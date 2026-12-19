@@ -76,6 +76,11 @@ jobs:
           #!/usr/bin/env bash
           args=("$@")
           if [[ "${args[0]}" == "import" ]]; then
+            for i in "${!args[@]}"; do
+              if [[ "${args[$i]}" == "--conn" ]]; then
+                args[$i]=--endpoint
+              fi
+            done
             args[${#args[@]}-1]=/tmp/mocked_db.surql
           fi
           exec docker exec surrealdb /surreal "${args[@]}"
