@@ -92,9 +92,20 @@ jobs:
             mix-${{ runner.os }}-otp-${{ env.OTP_VERSION_SPEC }}-elixir-${{ env.ELIXIR_VERSION_SPEC }}-
       - run: mix deps.get
       - name: Run integration tests
-        run: mix test --only integration:true
-      - name: Dump integration diagnostics
+        run: |
+          set -o pipefail
+          mix test --only integration:true --trace 2>&1 | tee "$RUNNER_TEMP/integration-test.log"
+      - name: Publish integration diagnostics
         if: failure()
         run: |
-          docker logs surrealdb
-          docker exec surrealdb /surreal version
+          {
+            echo '## Integration test output'
+            echo '```text'
+            cat "$RUNNER_TEMP/integration-test.log"
+            echo '```'
+            echo '## SurrealDB output'
+            echo '```text'
+            docker logs surrealdb
+            docker exec surrealdb /surreal version
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
