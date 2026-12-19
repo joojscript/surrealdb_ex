@@ -51,6 +51,7 @@ jobs:
     services:
       surrealdb:
         image: surrealdb/surrealdb:latest
+        command: start --log warn --user root --pass root memory
         ports:
           - 8000:8000
         options: >-
