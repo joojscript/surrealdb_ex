@@ -83,6 +83,10 @@ jobs:
                 args[$i]=--username
               elif [[ "${args[$i]}" == "--pass" ]]; then
                 args[$i]=--password
+              elif [[ "${args[$i]}" == "--ns" ]]; then
+                args[$i]=--namespace
+              elif [[ "${args[$i]}" == "--db" ]]; then
+                args[$i]=--database
               elif [[ "${args[$i]}" == http://* ]]; then
                 args[$i]=http://127.0.0.1:8000
               fi
